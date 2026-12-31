@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>⚛️ الذرة</title>
+<style>
+  *{margin:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05070f;
+            font-family:Arial;color:#fff}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+  #panel{position:fixed;top:10px;right:10px;z-index:2;
+         background:rgba(255,255,255,.08);backdrop-filter:blur(12px);
+         border:1px solid rgba(255,255,255,.2);border-radius:14px;
+         padding:8px 12px;font-size:12.5px;line-height:1.55}
+  #panel h1{font-size:18px;margin-bottom:2px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;
+       margin-left:5px;vertical-align:middle}
+  #elements{position:fixed;bottom:12px;left:64px;right:8px;z-index:2;
+            display:flex;gap:7px;overflow-x:auto;padding:6px 2px;
+            scrollbar-width:thin}
+  #elements button{flex:0 0 auto;border:1px solid rgba(255,255,255,.3);
+       cursor:pointer;background:rgba(255,255,255,.1);
+       backdrop-filter:blur(10px);color:#fff;border-radius:13px;
+       padding:7px 11px;font-size:14px;font-weight:bold;transition:.2s}
+  #elements button:hover{transform:translateY(-3px)}
+  #elements button.active{background:linear-gradient(45deg,#7b2ff7,#00d4ff);
+       border-color:transparent}
+  #musicBtn{position:fixed;bottom:14px;left:12px;z-index:3;
+       width:46px;height:46px;border-radius:50%;
+       border:1px solid rgba(255,255,255,.35);
+       background:rgba(255,255,255,.13);backdrop-filter:blur(10px);
+       color:#fff;font-size:20px;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="atom"></canvas>
+
+<div id="panel">
+  <h1 id="title">⚛️ كربون C</h1>
+  <div id="info"></div>
+  <div>
+    <span class="dot" style="background:#ff3b5c"></span>بروتون +
+    <span class="dot" style="background:#3b82f6"></span>نيوترون
+    <span class="dot" style="background:#ffd60a"></span>إلكترون −
+  </div>
+</div>
+
+<button id="musicBtn" onclick="toggleMusic()">🎵</button>
+<div id="elements"></div>
+
+<script>
+const c=document.getElementById("atom"),ctx=c.getContext("2d");
+let W,H,CX,CY;
+let audio,musicOn=false,musicTimer=null,step=0,humNodes=[];
+
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight;CX=W/2;CY=H/2;}
+addEventListener("resize",resize);resize();
+
+function ac(){
+  audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+  if(audio.state==="suspended")audio.resume();
+  return audio;
+}
+
+// ⚛️🎵 صوت الذرة الحقيقي
+// همهمة النواة العميقة
+function startHum(){
+  stopHum();
+  const a=ac();
+  const base=42+Math.min(50,current.p*0.45); // المادة الثقيلة = صوت أعمق
+  [base,base*1.5,base*2.02].forEach((freq,i)=>{
+    const o=a.createOscillator(),g=a.createGain();
+    const lfo=a.createOscillator(),lg=a.createGain();
+    o.type="sine";o.frequency.value=freq;
+    g.gain.value=i?0.018:0.055;
+    lfo.frequency.value=0.13+i*0.09;      // النواة كتنفس
+    lg.gain.value=g.gain.value*0.7;
+    lfo.connect(lg).connect(g.gain);
+    o.connect(g).connect(a.destination);
+    o.start();lfo.start();
+    humNodes.push(o,lfo);
+  });
+}
+function stopHum(){
+  humNodes.forEach(o=>{try{o.stop()}catch(e){}});
+  humNodes=[];
+}
+// صوت إلكترون كيدور: كل طبقة عندها نغمة
+function electronTone(shell){
+  const a=ac(),t=a.currentTime;
+  const scale=[880,1108.73,1318.51,1567.98,1760,2093,2637];
+  const freq=scale[shell%scale.length]*(0.9+current.p/220);
+  [1,2.76].forEach((h,i)=>{               // رنين بحال المعدن
+    const o=a.createOscillator(),g=a.createGain();
+    o.type="sine";o.frequency.value=freq*h;
+    g.gain.setValueAtTime(i?0.012:0.055,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+1.1);
+    o.connect(g).connect(a.destination);o.start();o.stop(t+1.15);
+  });
+}
+// طقطقة الإشعاع بحال عداد غايغر
+function geiger(){
+  const a=ac(),t=a.currentTime;
+  const b=a.createBuffer(1,900,a.sampleRate),ch=b.getChannelData(0);
+  for(let i=0;i<ch.length;i++)ch[i]=(Math.random()*2-1)*(1-i/ch.length);
+  const s=a.createBufferSource();s.buffer=b;
+  const f=a.createBiquadFilter();f.type="highpass";f.frequency.value=2500;
+  const g=a.createGain();g.gain.value=0.12;
+  s.connect(f).connect(g).connect(a.destination);s.start(t);
+}
+// نبضة الطاقة ملي كيتبدل مستوى الإلكترون
+function energyPulse(){
+  const a=ac(),t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+  o.type="sine";
+  o.frequency.setValueAtTime(320,t);
+  o.frequency.exponentialRampToValueAtTime(1280,t+0.28);
+  g.gain.setValueAtTime(0.06,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+0.35);
+  o.connect(g).connect(a.destination);o.start();o.stop(t+0.4);
+}
+function musicStep(){
+  // الإلكترونات كيعزفو على حساب عدد الطبقات
+  const shells=current.shells.length;
+  electronTone(step%shells);
+  if(step%4===0)electronTone(0);
+  // الطقطقة كتزاد مع المواد الثقيلة والمشعة
+  const clicks=current.p>82?5:current.p>50?3:current.p>20?2:1;
+  for(let i=0;i<clicks;i++)
+    if(Math.random()<0.55)setTimeout(geiger,Math.random()*260);
+  if(step%16===0)energyPulse();
+  step++;
+}
+function toggleMusic(){
+  musicOn=!musicOn;
+  document.getElementById("musicBtn").textContent=musicOn?"🔇":"🎵";
+  clearInterval(musicTimer);
+  if(musicOn){
+    ac();startHum();musicStep();
+    musicTimer=setInterval(musicStep,290);
+  }else stopHum();
+}
+function blip(){
+  if(!musicOn)return;
+  energyPulse();
+  startHum(); // همهمة النواة كتبدل مع المادة
+}
+
+const raw=`H هيدروجين 1,He هيليوم 4,Li ليثيوم 7,Be بيريليوم 9,B بورون 11,C كربون 12,N نيتروجين 14,O أوكسجين 16,F فلور 19,Ne نيون 20,Na صوديوم 23,Mg مغنيزيوم 24,Al ألومنيوم 27,Si سيليسيوم 28,P فوسفور 31,S كبريت 32,Cl كلور 35,Ar أرغون 40,K بوتاسيوم 39,Ca كالسيوم 40,Sc سكانديوم 45,Ti تيتانيوم 48,V فاناديوم 51,Cr كروم 52,Mn منغنيز 55,Fe حديد 56,Co كوبالت 59,Ni نيكل 59,Cu نحاس 63,Zn زنك 64,Ga غاليوم 69,Ge جرمانيوم 73,As زرنيخ 75,Se سيلينيوم 79,Br بروم 80,Kr كريبتون 84,Rb روبيديوم 85,Sr سترونتيوم 88,Y إتريوم 89,Zr زركونيوم 91,Nb نيوبيوم 93,Mo موليبدينوم 96,Tc تكنيسيوم 98,Ru روثينيوم 101,Rh روديوم 103,Pd بالاديوم 106,Ag فضة 108,Cd كادميوم 112,In إنديوم 115,Sn قصدير 119,Sb أنتيمون 122,Te تيلوريوم 128,I يود 127,Xe زينون 131,Cs سيزيوم 133,Ba باريوم 137,La لانثانوم 139,Ce سيريوم 140,Pr براسيوديميوم 141,Nd نيوديميوم 142,Pm بروميثيوم 145,Sm ساماريوم 150,Eu أوروبيوم 151,Gd غادولينيوم 157,Tb تيربيوم 159,Dy ديسبروسيوم 163,Ho هولميوم 165,Er إربيوم 167,Tm ثوليوم 169,Yb إتيربيوم 173,Lu لوتيتيوم 175,Hf هافنيوم 178,Ta تانتالوم 181,W تنغستن 184,Re رينيوم 186,Os أوزميوم 190,Ir إيريديوم 192,Pt بلاتين 195,Au ذهب 197,Hg زئبق 201,Tl ثاليوم 204,Pb رصاص 207,Bi بيزموت 209,Po بولونيوم 209,At أستاتين 210,Rn رادون 222,Fr فرانسيوم 223,Ra راديوم 226,Ac أكتينيوم 227,Th ثوريوم 232,Pa بروتاكتينيوم 231,U يورانيوم 238,Np نبتونيوم 237,Pu بلوتونيوم 244,Am أمريسيوم 243,Cm كوريوم 247,Bk بركيليوم 247,Cf كاليفورنيوم 251,Es أينشتاينيوم 252,Fm فيرميوم 257,Md مندليفيوم 258,No نوبليوم 259,Lr لورنسيوم 262,Rf رذرفورديوم 267,Db دوبنيوم 268,Sg سيبورغيوم 271,Bh بوريوم 270,Hs هاسيوم 277,Mt مايتنريوم 278,Ds دارمشتاتيوم 281,Rg رونتغينيوم 282,Cn كوبرنيسيوم 285,Nh نيهونيوم 286,Fl فليروفيوم 289,Mc موسكوفيوم 290,Lv ليفيرموريوم 293,Ts تينيسين 294,Og أوغانيسون 294`;
+
+function makeShells(electrons){
+  const caps=[2,8,18,32,32,18,8],shells=[];
+  let left=electrons;
+  for(const cap of caps){
+    if(left<=0)break;
+    const take=Math.min(cap,left);
+    shells.push(take);left-=take;
+  }
+  return shells;
+}
+
+const elements=raw.split(",").map((s,i)=>{
+  const [sym,name,mass]=s.trim().split(" ");
+  const p=i+1;
+  return {sym,name,p,n:Math.max(0,+mass-p),shells:makeShells(p)};
+});
+
+const shellColors=["#ffd60a","#00e5ff","#ff5ce1","#7CFC00","#ff8c00","#b388ff","#ff5252"];
+let current=elements[5],time=0,nucleusParts=[];
+
+function buildNucleus(){
+  nucleusParts=[];
+  const total=current.p+current.n;
+  const R=Math.min(62,20+total*0.32);
+  for(let i=0;i<total;i++){
+    const a=i*2.39996;
+    const r=R*Math.sqrt((i+0.5)/total);
+    nucleusParts.push({
+      x:Math.cos(a)*r,y:Math.sin(a)*r,
+      proton:i<current.p,
+      phase:Math.random()*Math.PI*2,
+      size:Math.max(4.5,17-total*0.045)
+    });
+  }
+  nucleusParts.sort(()=>Math.random()-0.5);
+}
+
+function setElement(el,btn){
+  current=el;buildNucleus();
+  document.querySelectorAll("#elements button")
+    .forEach(b=>b.classList.remove("active"));
+  if(btn){
+    btn.classList.add("active");
+    btn.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});
+  }
+  document.getElementById("title").textContent=
+    "⚛️ "+el.name+" "+el.sym;
+  document.getElementById("info").innerHTML=
+    "العدد الذري "+el.p+" · بروتونات "+el.p+
+    " · نيوترونات "+el.n+"<br>إلكترونات "+el.p+
+    " في "+el.shells.length+" طبقات";
+  blip();
+}
+
+const box=document.getElementById("elements");
+elements.forEach(el=>{
+  const b=document.createElement("button");
+  b.textContent=el.p+" "+el.sym;
+  b.title=el.name;
+  b.onclick=()=>setElement(el,b);
+  if(el===current)b.classList.add("active");
+  box.appendChild(b);
+});
+setElement(current,box.children[5]);
+
+function draw(){
+  time+=0.016;
+  const bg=ctx.createRadialGradient(CX,CY,50,CX,CY,Math.max(W,H)*0.75);
+  bg.addColorStop(0,"#141b3d");bg.addColorStop(.55,"#0a0f26");
+  bg.addColorStop(1,"#04060f");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#fff";
+  for(let i=0;i<90;i++){
+    ctx.globalAlpha=0.2+0.6*Math.abs(Math.sin(time+i*1.7));
+    ctx.fillRect((i*173)%W,(i*113)%H,2,2);
+  }
+  ctx.globalAlpha=1;
+
+  const shellsCount=current.shells.length;
+  const maxR=Math.min(W,H)*0.42;
+  const base=Math.min(W,H)*0.11;
+  const gap=(maxR-base)/Math.max(1,shellsCount);
+
+  current.shells.forEach((count,s)=>{
+    const radius=base+gap*(s+0.7);
+    const tilt=0.42;
+    const rot=time*(0.25/(s+1))*(s%2?-1:1);
+    const color=shellColors[s%shellColors.length];
+
+    ctx.save();ctx.translate(CX,CY);ctx.rotate(rot);
+    ctx.beginPath();
+    ctx.ellipse(0,0,radius,radius*tilt,0,0,Math.PI*2);
+    ctx.strokeStyle=color+"44";ctx.lineWidth=2;
+    ctx.shadowColor=color;ctx.shadowBlur=9;
+    ctx.stroke();ctx.restore();ctx.shadowBlur=0;
+
+    for(let i=0;i<count;i++){
+      const speed=1.7/(s+1);
+      const a=time*speed+(i/count)*Math.PI*2;
+      const x=Math.cos(a)*radius;
+      const y=Math.sin(a)*radius*tilt;
+      const xr=x*Math.cos(rot)-y*Math.sin(rot);
+      const yr=x*Math.sin(rot)+y*Math.cos(rot);
+      const depth=(Math.sin(a)+1)/2;
+      const size=(count>18?4.5:6)+depth*5;
+
+      for(let t=1;t<=6;t++){
+        const aa=a-t*0.05;
+        const tx=Math.cos(aa)*radius,ty=Math.sin(aa)*radius*tilt;
+        const txr=tx*Math.cos(rot)-ty*Math.sin(rot);
+        const tyr=tx*Math.sin(rot)+ty*Math.cos(rot);
+        ctx.globalAlpha=0.15*(1-t/7);
+        ctx.fillStyle=color;
+        ctx.beginPath();ctx.arc(CX+txr,CY+tyr,size*(1-t/10),0,7);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      const g=ctx.createRadialGradient(
+        CX+xr-size/3,CY+yr-size/3,1,CX+xr,CY+yr,size);
+      g.addColorStop(0,"#ffffff");g.addColorStop(.4,color);
+      g.addColorStop(1,color+"22");
+      ctx.fillStyle=g;
+      ctx.shadowColor=color;ctx.shadowBlur=18;
+      ctx.beginPath();ctx.arc(CX+xr,CY+yr,size,0,7);ctx.fill();
+      ctx.shadowBlur=0;
+      if(count<=18){
+        ctx.fillStyle="#111";ctx.font="bold "+size+"px Arial";
+        ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.fillText("−",CX+xr,CY+yr+1);
+      }
+    }
+  });
+
+  const glow=ctx.createRadialGradient(CX,CY,5,CX,CY,120);
+  glow.addColorStop(0,"rgba(255,120,160,.5)");
+  glow.addColorStop(1,"rgba(255,120,160,0)");
+  ctx.fillStyle=glow;
+  ctx.beginPath();ctx.arc(CX,CY,120,0,7);ctx.fill();
+
+  nucleusParts.forEach(part=>{
+    const x=CX+part.x+Math.sin(time*3.1+part.phase)*2;
+    const y=CY+part.y+Math.cos(time*2.7+part.phase)*2;
+    const col=part.proton?"#ff3b5c":"#3b82f6";
+    const g=ctx.createRadialGradient(
+      x-part.size/3,y-part.size/3,1,x,y,part.size);
+    g.addColorStop(0,"#ffffff");g.addColorStop(.35,col);
+    g.addColorStop(1,part.proton?"#8f0f2c":"#123a8f");
+    ctx.fillStyle=g;
+    ctx.shadowColor=col;ctx.shadowBlur=12;
+    ctx.beginPath();ctx.arc(x,y,part.size,0,7);ctx.fill();
+    ctx.shadowBlur=0;
+    if(part.proton && part.size>8){
+      ctx.fillStyle="#fff";
+      ctx.font="bold "+part.size+"px Arial";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText("+",x,y+1);
+    }
+  });
+
+  ctx.fillStyle="rgba(255,255,255,.92)";
+  ctx.font="bold 28px Arial";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.shadowColor="#000";ctx.shadowBlur=10;
+  ctx.fillText(current.sym,CX,CY);
+  ctx.shadowBlur=0;
+
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body>
+</html>
